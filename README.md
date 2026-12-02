@@ -276,17 +276,6 @@ Create a `.env.local` file in the project root:
 
 ---
 
-## Deployment
-
-The app is deployed on [Vercel](https://vercel.com).
-
-1. Push the project to a GitHub repository.
-2. In Vercel, choose **Add New** > **Project** and import the repository.
-3. Add the two environment variables from the section above.
-4. Click **Deploy**.
-5. In Supabase, go to **Authentication** > **URL Configuration** and set **Site URL** to your Vercel link.
-
-Every push to the `main` branch redeploys the site automatically.
 
 ---
 
