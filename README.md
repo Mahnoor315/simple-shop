@@ -1,102 +1,237 @@
-# Simple Shop: Online Store (Next.js + Supabase + Vercel)
+<div align="center">
 
-A working e-commerce web app. Customers sign up, log in, browse products, fill a cart and place orders. An admin can manage products and order status. Everything is stored in a Supabase (PostgreSQL) database.
+# Simple Shop
 
-## Features (and the brief they satisfy)
+**A full-stack e-commerce web application built with Next.js and Supabase.**
 
-| Brief requirement | Where it is in this project |
+![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?logo=vercel&logoColor=white)
+
+[**Live Demo**](https://YOUR-PROJECT.vercel.app) &nbsp;|&nbsp; [**Report a Bug**](https://github.com/YOUR-USERNAME/simple-shop/issues)
+
+</div>
+
+---
+
+## Table of Contents
+
+- [About the Project](#about-the-project)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [System Design](#system-design)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [Security](#security)
+- [Deployment](#deployment)
+- [Testing Checklist](#testing-checklist)
+- [Future Improvements](#future-improvements)
+- [Author](#author)
+
+---
+
+## About the Project
+
+Simple Shop is an online store where customers can create an account, browse products, manage a shopping cart and place orders. Shop administrators can manage the product catalogue and update order status from a dedicated dashboard.
+
+The app has no separate server code to maintain. The **Next.js** frontend talks directly to **Supabase**, which provides the PostgreSQL database, user authentication and the checkout logic. Access to data is enforced by the database itself using Row Level Security.
+
+---
+
+## Features
+
+### Customers
+- Sign up, log in and log out with email and password
+- Browse all products and search by name
+- Add products to a cart, change quantities and remove items
+- Live cart badge in the navigation bar
+- Checkout with a shipping address
+- Order history with items, prices and status
+
+### Administrators
+- Add, edit and delete products
+- View all customer orders
+- Update order status (`pending`, `shipped`, `delivered`, `cancelled`)
+
+### Backend and data
+- Relational database with five tables
+- Checkout runs as a single database transaction: stock check, order creation, stock reduction and cart clearing succeed or fail together
+- Each order item stores the price paid, so past orders stay correct if prices change later
+
+### CRUD coverage
+
+| Operation | Where it happens |
 |---|---|
-| Database integration (products, users, orders) | Supabase tables: `profiles`, `products`, `cart_items`, `orders`, `order_items` (`database/schema.sql`) |
-| Authentication: sign-up and login | `app/signup/page.js`, `app/login/page.js` (Supabase Auth) |
-| **C**reate | Add to cart, place order, admin adds product |
-| **R**ead | Product list (`app/page.js`), cart, order history (`app/orders/page.js`) |
-| **U**pdate | Cart quantity, stock reduced after order, admin edits product and order status |
-| **D**elete | Remove cart item, admin deletes product |
-| Order / checkout processing | `place_order()` database function, called from `app/cart/page.js` |
+| **Create** | Add to cart, place order, admin adds a product |
+| **Read** | Product list, cart, order history, admin order list |
+| **Update** | Cart quantity, stock after an order, admin edits product and order status |
+| **Delete** | Remove cart item, admin deletes a product |
 
-## Tech stack
+---
 
-- **Next.js 14** (React): frontend and pages
-- **Supabase**: PostgreSQL database + login system
-- **Vercel**: hosting (live link)
-- **GitHub**: source code
+## Tech Stack
 
-## Folder structure
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 14 (App Router), React 18 |
+| Styling | Plain CSS |
+| Database | Supabase PostgreSQL |
+| Authentication | Supabase Auth (email and password) |
+| Hosting | Vercel |
+| Version control | Git and GitHub |
+
+---
+
+## System Design
+
+### Database schema
+
+```mermaid
+erDiagram
+    PROFILES ||--o{ CART_ITEMS : has
+    PROFILES ||--o{ ORDERS : places
+    PRODUCTS ||--o{ CART_ITEMS : "added to"
+    PRODUCTS ||--o{ ORDER_ITEMS : "sold as"
+    ORDERS ||--|{ ORDER_ITEMS : contains
+
+    PROFILES {
+        uuid id PK
+        text full_name
+        text role
+    }
+    PRODUCTS {
+        bigint id PK
+        text name
+        text description
+        numeric price
+        int stock
+        text image_url
+    }
+    CART_ITEMS {
+        bigint id PK
+        uuid user_id FK
+        bigint product_id FK
+        int quantity
+    }
+    ORDERS {
+        bigint id PK
+        uuid user_id FK
+        numeric total
+        text status
+        text shipping_address
+    }
+    ORDER_ITEMS {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        text product_name
+        int quantity
+        numeric price_at_purchase
+    }
+```
+
+### Checkout flow
+
+```mermaid
+flowchart TD
+    A[Customer clicks Place order] --> B{Logged in?}
+    B -- No --> C[Redirect to login page]
+    B -- Yes --> D[place_order database function]
+    D --> E{Cart has items and enough stock?}
+    E -- No --> F[Show error and save nothing]
+    E -- Yes --> G[Create order and order items]
+    G --> H[Reduce product stock]
+    H --> I[Empty the cart]
+    I --> J[Show order confirmation]
+```
+
+---
+
+## Project Structure
 
 ```
-shop-app/
-  app/
-    layout.js          page frame (navbar + login state)
-    globals.css        all styling
-    page.js            home: product list, search, add to cart
-    login/page.js      login
-    signup/page.js     sign-up
-    cart/page.js       cart + checkout
-    orders/page.js     my order history
-    admin/page.js      admin: products CRUD + order status
-  components/
-    Navbar.js          top menu with cart badge
-  lib/
-    supabaseClient.js  connects the app to Supabase
-    AuthProvider.js    shares "who is logged in" with every page
-  database/
-    schema.sql         tables, security rules, checkout function
-    seed.sql           8 sample products
-    full_database.sql  schema + seed in ONE file (submit this)
-  .env.example         template for your secret settings
-  package.json
+simple-shop/
+├── app/
+│   ├── layout.js            # Page frame: navbar and login state
+│   ├── globals.css          # Global styles
+│   ├── page.js              # Home: product list, search, add to cart
+│   ├── login/page.js        # Login
+│   ├── signup/page.js       # Sign-up
+│   ├── cart/page.js         # Cart and checkout
+│   ├── orders/page.js       # Order history
+│   └── admin/page.js        # Admin: products and orders
+├── components/
+│   └── Navbar.js            # Top menu with cart badge
+├── lib/
+│   ├── supabaseClient.js    # Supabase connection
+│   └── AuthProvider.js      # Shares the logged-in user with every page
+├── database/
+│   ├── schema.sql           # Tables, security rules, checkout function
+│   ├── seed.sql             # Sample products
+│   └── full_database.sql    # Schema and sample data in one file
+├── .env.example             # Template for environment variables
+└── package.json
 ```
 
-## Setup: run it on your computer
+---
 
-### 1. Install tools
-- Node.js (LTS version) from https://nodejs.org
-- Git from https://git-scm.com
+## Getting Started
 
-Check: `node -v` and `git --version` both print a version number.
+### Prerequisites
 
-### 2. Create the Supabase project
-1. Go to https://supabase.com and sign in (GitHub login is fine).
-2. Click **New project**. Choose a name, set a database password (save it), pick the nearest region, click **Create**.
-3. Wait about 2 minutes until it is ready.
+- [Node.js](https://nodejs.org) 18.17 or later
+- [Git](https://git-scm.com)
+- A free [Supabase](https://supabase.com) account
 
-### 3. Create the tables
-1. In Supabase, open **SQL Editor** and click **New query**.
-2. Open `database/schema.sql` on your computer, copy everything, paste it, click **Run**.
-3. New query again. Paste `database/seed.sql`, click **Run**.
-4. Open **Table Editor**. You should see 5 tables, and `products` should have 8 rows.
+### 1. Clone the repository
 
-### 4. Turn off email confirmation (easier for testing and demos)
-**Authentication** > **Sign In / Providers** > **Email** > turn **Confirm email** off > **Save**.
-(The menu names can differ slightly between Supabase versions.)
-
-### 5. Copy your two keys
-Open **Project Settings** > **API** (or click the **Connect** button at the top). Copy:
-- **Project URL**
-- **anon key** (newer projects call it the **publishable key**)
-
-### 6. Run the app
-Open a terminal in the `shop-app` folder:
-
+```bash
+git clone https://github.com/YOUR-USERNAME/simple-shop.git
+cd simple-shop
 ```
+
+### 2. Install dependencies
+
+```bash
 npm install
 ```
 
-Create the settings file:
-- Windows (Command Prompt): `copy .env.example .env.local`
-- Mac / Linux: `cp .env.example .env.local`
+### 3. Set up the database
 
-Open `.env.local` and paste your two values. Then:
+1. Create a new project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** and create a **New query**.
+3. Paste the contents of `database/full_database.sql` and click **Run**.
+4. Open **Table Editor** and confirm that 5 tables exist and `products` has 8 rows.
+5. Go to **Authentication** > **Sign In / Providers** > **Email**, turn **Confirm email** off and save. This lets new users log in immediately.
 
+### 4. Configure environment variables
+
+Copy the template:
+
+```bash
+# macOS / Linux
+cp .env.example .env.local
+
+# Windows (Command Prompt)
+copy .env.example .env.local
 ```
+
+Open `.env.local` and add your Supabase values (see [Environment Variables](#environment-variables)).
+
+### 5. Run the app
+
+```bash
 npm run dev
 ```
 
-Open http://localhost:3000. Sign up, then try the shop.
+Open [http://localhost:3000](http://localhost:3000).
 
-### 7. Make yourself an admin
-1. Sign up in the app first.
-2. In Supabase **SQL Editor**, run (use your own email):
+### 6. Create an admin account
+
+1. Sign up through the app.
+2. In the Supabase **SQL Editor**, run the following with your own email:
 
 ```sql
 update public.profiles
@@ -104,81 +239,87 @@ set role = 'admin'
 where id = (select id from auth.users where email = 'your-email@example.com');
 ```
 
-3. Refresh the app. An **Admin** link appears in the menu.
+3. Refresh the app. An **Admin** link appears in the navigation bar.
 
-## Push to GitHub (Deliverable 2)
+### Available scripts
 
-1. On https://github.com click **New repository**. Name it `simple-shop`. Choose **Public**. Do NOT add a README. Click **Create**.
-2. In the `shop-app` folder:
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm start` | Run the production build |
 
-```
-git init
-git add .
-git commit -m "Simple Shop: Next.js + Supabase"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/simple-shop.git
-git push -u origin main
-```
+---
 
-3. Refresh the GitHub page. You should see all the files.
-4. Check that `.env.local` is NOT in the repo (`.gitignore` already blocks it).
+## Environment Variables
 
-Never push your `service_role` key or database password. This project only uses the public anon key, which is safe because Row Level Security protects the data.
+Create a `.env.local` file in the project root:
 
-## Deploy on Vercel (Deliverable 3)
-
-1. Go to https://vercel.com and sign in with GitHub.
-2. **Add New** > **Project** > import your `simple-shop` repo.
-3. Open **Environment Variables** and add both:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-4. Click **Deploy**. After a minute you get a link like `https://simple-shop-xxxx.vercel.app`.
-5. In Supabase: **Authentication** > **URL Configuration** > set **Site URL** to your Vercel link > **Save**.
-6. Open the live link and test sign-up, add to cart and checkout once.
-
-## WHAT TO SUBMIT (4 deliverables)
-
-| # | Deliverable | What to give |
+| Variable | Description | Where to find it |
 |---|---|---|
-| 1 | Whole frontend + backend code | ZIP of the `shop-app` folder. Do NOT include `node_modules`, `.next` or `.env.local` |
-| 2 | Public GitHub repo link | `https://github.com/YOUR-USERNAME/simple-shop` (must be Public) |
-| 3 | Vercel live link | `https://simple-shop-xxxx.vercel.app` (must open and work) |
-| 4 | DB file | `database/full_database.sql` (all tables, security rules, checkout function and sample data) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your project URL, for example `https://abcd1234.supabase.co` (no path after `.supabase.co`) | Supabase > Project Settings > API |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The public key: the **publishable** key (`sb_publishable_...`) or the legacy **anon** key | Supabase > Project Settings > API Keys |
 
-Optional extra for the DB file: a real backup of your live database. Install the PostgreSQL client, copy the connection string from Supabase (**Connect** button) and run:
+> **Warning:** Never use the `secret` or `service_role` key in this project. Variables that start with `NEXT_PUBLIC_` are sent to the browser.
 
-```
-pg_dump "YOUR-CONNECTION-STRING" --schema=public --no-owner --no-privileges -f supabase_backup.sql
-```
+---
 
-## How it works (for your viva)
+## Security
 
-- **Frontend and backend in one project.** Next.js pages call Supabase directly. Supabase is the backend: database, login and the `place_order` function.
-- **Authentication.** Supabase Auth stores users and passwords (passwords are hashed). A database trigger creates a `profiles` row for each new user.
-- **Row Level Security (RLS).** The database checks every request. A user can read and change only their own cart and orders. Only admins can change products. Nobody can edit their own role.
-- **Checkout is a transaction.** `place_order()` checks stock, creates the order and its items, reduces stock and empties the cart. If any step fails, nothing is saved.
-- **`price_at_purchase`.** Each order item stores the price paid, so old orders stay correct if prices change later.
+- **Row Level Security (RLS)** is enabled on every table. The database, not the frontend, decides who can read or change each row.
+- Customers can read and change only their own cart and orders.
+- Only administrators can create, edit or delete products, and change order status.
+- There is no policy that allows a user to edit their own profile, so nobody can promote themselves to admin.
+- Orders can be created only through the `place_order()` database function, which validates the user, address and stock.
+- Passwords are handled and hashed by Supabase Auth and are never stored in the application tables.
+- `.env.local` is listed in `.gitignore` and is not committed.
 
-## Test checklist
+---
+
+## Deployment
+
+The app is deployed on [Vercel](https://vercel.com).
+
+1. Push the project to a GitHub repository.
+2. In Vercel, choose **Add New** > **Project** and import the repository.
+3. Add the two environment variables from the section above.
+4. Click **Deploy**.
+5. In Supabase, go to **Authentication** > **URL Configuration** and set **Site URL** to your Vercel link.
+
+Every push to the `main` branch redeploys the site automatically.
+
+---
+
+## Testing Checklist
 
 - [ ] Sign up a new user, log out, log in again
-- [ ] Products show on the home page and search works
-- [ ] Add to cart; the badge number changes
+- [ ] Products appear on the home page and search works
+- [ ] Add to cart updates the cart badge
 - [ ] Cart: increase, decrease and remove an item
-- [ ] Place an order; success page appears
-- [ ] My Orders shows the order; stock in Supabase Table Editor went down
-- [ ] Try to order more than the stock: an error appears and nothing is saved
-- [ ] Admin: add, edit and delete a product; change an order status
+- [ ] Place an order and see the confirmation page
+- [ ] Order appears in **My Orders** and stock decreases in the database
+- [ ] Ordering more than the available stock shows an error and saves nothing
+- [ ] Admin can add, edit and delete a product and change an order status
 - [ ] A second user cannot see the first user's orders
-- [ ] Same tests pass on the Vercel live link
+- [ ] All of the above also pass on the live Vercel link
 
-## Troubleshooting
+---
 
-| Problem | Fix |
-|---|---|
-| "Missing Supabase settings" | `.env.local` is missing or has wrong names. Fix it and restart `npm run dev`. On Vercel, add the two variables and redeploy |
-| "new row violates row-level security policy" | `schema.sql` was not fully run. Run it again |
-| Login says "Email not confirmed" | Turn off **Confirm email** (setup step 4) or click the link in your email |
-| No **Admin** link | Run the admin SQL (setup step 7) with your exact email, then refresh |
-| Vercel build fails | Check both environment variables are added, then **Redeploy** |
-| Products show but the cart does nothing | You are not logged in, or `schema.sql` permissions section did not run |
+## Future Improvements
+
+- Online payments (card or wallet)
+- Product categories and filters
+- Product image upload with Supabase Storage
+- Order cancellation that returns stock
+- Email notifications for order updates
+- Product reviews and ratings
+
+---
+
+## Author
+
+**YOUR NAME**
+University: YOUR UNIVERSITY
+GitHub: [@YOUR-USERNAME](https://github.com/YOUR-USERNAME)
+
+This project was built for educational purposes.
