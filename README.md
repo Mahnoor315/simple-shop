@@ -27,7 +27,7 @@
 - [Deployment](#deployment)
 - [Testing Checklist](#testing-checklist)
 - [Future Improvements](#future-improvements)
-- [Author](#author)
+
 
 ---
 
@@ -240,10 +240,4 @@ Create a `.env.local` file in the project root:
 
 ---
 
-## Author
 
-**YOUR NAME**
-University: YOUR UNIVERSITY
-GitHub: [@YOUR-USERNAME](https://github.com/YOUR-USERNAME)
-
-This project was built for educational purposes.
